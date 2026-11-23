@@ -1,4 +1,4 @@
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.contrib import messages
 from .forms import RegistrationForm
 from .models import Account
@@ -20,6 +20,8 @@ def register(request):
             user = Account.objects.create_user(first_name=first_name, last_name=last_name, email=email, username=username, password=password)
             user.phone_number = phone_number
             user.save()
+            messages.success(request, "Your account has been created successfully.")
+            return redirect("register")
         else:
             message = messages.error(request, form.errors)
             context.update({"messages":message})
