@@ -61,7 +61,13 @@
 	<div class="col-lg-3 col-sm-6 col-8 order-2 order-lg-3">
 				<div class="d-flex justify-content-end mb-3 mb-lg-0">
 					<div class="widget-header">
-						<small class="title text-muted">Welcome guest!</small>
+						<small class="title text-muted">
+							{% if user.is_authenticated %}
+							Welcome, {{user.first_name}}!
+							{% else %}
+							Welcome, guest!
+							{% endif %}
+						</small>
 						<div> 
 							<a href="{% url 'login' %}">Sign in</a> <span class="dark-transp"> | </span>
 							<a href="{% url 'register' %}"> Register</a>
