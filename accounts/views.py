@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.decorators import login_required
 from .forms import RegistrationForm
 from .models import Account
 
@@ -25,8 +26,7 @@ def register(request):
             messages.success(request, "Your account has been created successfully.")
             return redirect("register")
         else:
-            message = messages.error(request, form.errors)
-            context.update({"messages":message})
+            messages.error(request, form.errors)
         print("Is bound:", form.is_bound)
         print("Errors:", form.errors.as_json())
     else:
@@ -50,6 +50,8 @@ def loginPage(request):
             messages.error(request, "Invalid email or password.")
     return render(request, "accounts/login.html")
 
-
+@login_required(login_url="login")
 def logoutPage(request):
-    return logout(request)
+    logout(request)
+    messages.success(request, "You have been logged out successfully.")
+    return redirect("login")
