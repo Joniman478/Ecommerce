@@ -136,7 +136,7 @@ MEDIA_ROOT = BASE_DIR / "mediafiles"
 
 from django.contrib.messages import constants as messages
 MESSAGE_TAGS = {
-    messages.ERROR: "Danger",
+    messages.ERROR: "danger",
 }
 
 # Default primary key field type
