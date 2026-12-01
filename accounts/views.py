@@ -1,5 +1,7 @@
 from django.shortcuts import render, redirect
 from django.contrib import messages
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.forms import AuthenticationForm
 from .forms import RegistrationForm
 from .models import Account
 
@@ -33,9 +35,20 @@ def register(request):
     return render(request, "accounts/register.html", context)
 
 
-def login(request):
+def loginPage(request):
+
+    if request.method == "POST":
+        email = request.POST.get("email")
+        password = request.POST.get("password")
+        form = AuthenticationForm(request, data=request.POST)
+        if form.is_valid():
+            user = form.get_user()
+            login(request, user)
+            return redirect("home")
+        else:
+            messages.error(request, "Invalid email or password.")
     return render(request, "accounts/login.html")
 
 
-def logout(request):
-    return 
+def logoutPage(request):
+    return logout(request)
