@@ -4,6 +4,12 @@
 $(document).ready(function() {
 	// jQuery code
 
+    $('.alert-dismissible').each(function () {
+        var alert = $(this);
+        window.setTimeout(function () {
+            alert.alert('close');
+        }, 5000);
+    });
 
     /* ///////////////////////////////////////
 
