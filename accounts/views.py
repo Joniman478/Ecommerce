@@ -44,6 +44,7 @@ def loginPage(request):
         if form.is_valid():
             user = form.get_user()
             login(request, user)
+            messages.success(request, "You have been logged in successfully.")
             return redirect("home")
         else:
             messages.error(request, "Invalid email or password.")

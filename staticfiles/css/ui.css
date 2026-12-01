@@ -429,7 +429,6 @@ p:last-child {
 
 .brand-wrap .logo, .navbar-brand .logo {
   margin-right: 7px;
-  max-height: 42px;
   display: inline-block;
 }
 
@@ -1041,7 +1040,7 @@ a[class*=card]:hover .title {
   text-align: center;
 }
 .item-logo img {
-  max-height: 65px;
+  max-height: none;
 }
 
 .notify {
