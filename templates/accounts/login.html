@@ -11,6 +11,14 @@
 <section class="section-conten padding-y" style="min-height:84vh">
 
 <!-- ============================ COMPONENT LOGIN   ================================= -->
+
+{% if request.GET.command == "verification" %}
+<div class=" container mx-auto alert alert-info" style="max-width: 380px; margin-top:100px;">
+ Thank you for registering with us, we have sent you a verfitication link to your email address.
+</div>
+
+{% endif %}
+
 	<div class="card mx-auto" style="max-width: 380px; margin-top:100px;">
         {% include 'includes/alerts.html' %}
       <div class="card-body">

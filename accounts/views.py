@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect
+from django.http import HttpResponse
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.forms import AuthenticationForm
@@ -42,8 +43,7 @@ def register(request):
             to_email = email
             send_email = EmailMessage(mail_subject, message, to=[to_email])
             send_email.send()
-            messages.success(request, "Your account has been created successfully.")
-            return redirect("register")
+            return redirect("accounts/login/?command=verification&email="+email)
         else:
             messages.error(request, form.errors)
         print("Is bound:", form.is_bound)
@@ -54,8 +54,19 @@ def register(request):
     return render(request, "accounts/register.html", context)
 
 def activationPage(request, udib64, token):
-     
-    return
+    try:
+        uid = urlsafe_base64_decode(udib64).decode()
+        user = Account._default_manager.get(pk=uid)
+    except(ValueError, TypeError, OverflowError, Account.DoesNotExist) as e:
+        return HttpResponse(f"error: {e}")
+    if user is not None and default_token_generator.check_token(user, token):
+        user.is_active = True
+        user.save()
+        messages.success(request, "Congratulation, your Account has been activated!")
+        return redirect("login")
+    else:
+        messages.error(request, "Invalid activation link!")
+        return redirect("register")
 
 def loginPage(request):
 
