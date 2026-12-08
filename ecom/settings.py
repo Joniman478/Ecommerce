@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'accounts',
     'store',
     'carts',
+    'anymail',
 ]
 
 MIDDLEWARE = [
@@ -139,7 +140,10 @@ MESSAGE_TAGS = {
     messages.ERROR: "danger",
 }
 
+# SMTP configuration
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
