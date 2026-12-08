@@ -92,3 +92,36 @@ def logoutPage(request):
 @login_required(login_url="login")
 def dashboard(request):
     return render(request, "accounts/dashboard.html")
+
+def forgotpassword(request):
+    if request.method == "POST":
+        email = request.POST.get("email")
+        if Account.objects.filter(email=email).exists():
+            user = Account.objects.get(email=email)
+
+            #Password reset through email
+            current_site = get_current_site(request)
+            mail_subject = "use this link to reset your password"
+            message = render_to_string("accounts/reset_password_email.html", {
+                "user": user,
+                "domain": current_site,
+                "uid": urlsafe_base64_encode(force_bytes(user.pk)),
+                "token": default_token_generator.make_token(user),
+            })
+            to_email = email
+            send_email = EmailMessage(mail_subject, message, to=[to_email])
+            send_email.send()
+            messages.success(request, "Reset link sent")
+            return redirect("login")
+        else:
+            messages.error(request, "Account does not exist")
+    return render(request, "accounts/forgotPassword.html")
+
+def resetpassword(request, udib64, token):
+    try:
+        uid = urlsafe_base64_decode(udib64).decode()
+        user = Account._default_manager.get(pk=uid)
+    except:
+        messages.error(request, "Invalid request")
+        return redirect("/accounts/login/?command=invalidpasswordreset")
+    return render(request, "accounts/reset_password_email.html")
