@@ -14,10 +14,13 @@
 
 {% if request.GET.command == "verification" %}
 <div class=" container mx-auto alert alert-info" style="max-width: 380px; margin-top:100px;">
- Thank you for registering with us, we have sent you a verfitication link to your email address.
+ Thank you for registering with us, we have sent you a verfitication link to your email address [{{request.GET.email}}]
+<br><br>
+ <div> Already Verified ? <a href="{% url 'login' %}">Login here</a> </div>
 </div>
 
-{% endif %}
+{% else %}
+
 
 	<div class="card mx-auto" style="max-width: 380px; margin-top:100px;">
         {% include 'includes/alerts.html' %}
@@ -46,7 +49,7 @@
      <p class="text-center mt-4">Don't have account? <a href="{% url 'register' %}">Sign up</a></p>
      <br><br>
 <!-- ============================ COMPONENT LOGIN  END.// ================================= -->
-
+{% endif %}
 
 </section>
 <!-- ========================= SECTION CONTENT END// ========================= -->
@@ -56,4 +59,5 @@
 
 </body>
 </html>
+
 {% endblock %}

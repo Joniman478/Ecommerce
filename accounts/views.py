@@ -43,7 +43,7 @@ def register(request):
             to_email = email
             send_email = EmailMessage(mail_subject, message, to=[to_email])
             send_email.send()
-            return redirect("accounts/login/?command=verification&email="+email)
+            return redirect("/accounts/login/?command=verification&email="+email)
         else:
             messages.error(request, form.errors)
         print("Is bound:", form.is_bound)
