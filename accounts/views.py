@@ -78,7 +78,7 @@ def loginPage(request):
             user = form.get_user()
             login(request, user)
             messages.success(request, "You have been logged in successfully.")
-            return redirect("home")
+            return redirect("dashboard")
         else:
             messages.error(request, "Invalid email or password.")
     return render(request, "accounts/login.html")
@@ -88,3 +88,7 @@ def logoutPage(request):
     logout(request)
     messages.success(request, "You have been logged out successfully.")
     return redirect("login")
+
+@login_required(login_url="login")
+def dashboard(request):
+    return render(request, "accounts/dashboard.html")
