@@ -117,11 +117,26 @@ def forgotpassword(request):
             messages.error(request, "Account does not exist")
     return render(request, "accounts/forgotPassword.html")
 
-def resetpassword(request, udib64, token):
+def resetpassword_validate(request, udib64, token):
     try:
         uid = urlsafe_base64_decode(udib64).decode()
         user = Account._default_manager.get(pk=uid)
-    except:
-        messages.error(request, "Invalid request")
+    except(TypeError, ValueError, OverflowError, Account.DoesNotExist):
+        user = None
+
+    if user is not None and default_token_generator.check_token(user, token):
+        if request.method == "POST":
+            password = request.POST.get("password")
+            confirm_password = request.POST.get("confirm_password")
+            if password == confirm_password:
+                user.set_password(password)
+                user.save()
+                messages.success(request, "Password reset successful")
+                return redirect("login")
+            else:
+                messages.error(request, "passwords dont match!")
+                return redirect("resetpassword_validate", udib64=udib64, token=token)
+    else:
+        messages.error(request, "this link has expired" )
         return redirect("/accounts/login/?command=invalidpasswordreset")
-    return render(request, "accounts/reset_password_email.html")
+    return render(request, "accounts/resetpassword.html")
