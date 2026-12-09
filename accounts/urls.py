@@ -8,6 +8,6 @@ urlpatterns = [
     path("logout/", views.logoutPage, name="logout"),
     path("dashboard/", views.dashboard, name="dashboard"),
     path("forgotpassword/", views.forgotpassword, name="forgotpassword"),
-    path("resetpassword/<udib64>/<token>/", views.resetpassword, name="resetpassword"),
+    path("resetpassword_validate/<udib64>/<token>/", views.resetpassword_validate, name="resetpassword_validate"),
     path("activate/<udib64>/<token>/", views.activationPage, name="activate"),
 ]
