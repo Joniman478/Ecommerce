@@ -79,13 +79,15 @@ def loginPage(request):
             user = form.get_user()
             try:
                 cart = Cart.objects.get(cart_id=_cart_id(request))
-                is_cart_item_exists = Cart.objects.filter(cart=cart).exists()
+                is_cart_item_exists = CartItem.objects.filter(cart=cart).exists()
                 if is_cart_item_exists:
                     cart_item = CartItem.objects.filter(cart=cart)
-            except:
-                pass
+                    for item in cart_item:
+                        item.user = user
+                        item.save()
+            except (ValueError, OverflowError, TypeError) as e:
+                return HttpResponse(f"{e}")
             login(request, user)
-            user.cartitem
             messages.success(request, "You have been logged in successfully.")
             return redirect("dashboard")
         else:
