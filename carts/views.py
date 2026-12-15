@@ -1,6 +1,8 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import HttpResponse
 from django.core.exceptions import ObjectDoesNotExist
+from django.contrib.auth.decorators import login_required
+from .decorators import login_required_message
 from store.models import Product, Variation
 from .models import Cart, CartItem
 
@@ -106,7 +108,7 @@ def cart(request, total=0, quantity=0, tax = 0, grand_total = 0, cart_items=None
     context = {"total":total, "quantity":quantity, "cart_items":cart_items, "tax":tax, "grand_total":grand_total}
     return render(request, 'store/cart.html', context)
 
-
+@login_required_message(message="you have to login to checkout")
 def checkout(request, total=0, quantity=0, tax = 0, grand_total = 0, cart_items=None):
     try:
         cart = Cart.objects.get(cart_id=_cart_id(request))
