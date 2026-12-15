@@ -10,6 +10,8 @@ from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from django.utils.encoding import force_bytes
 from django.core.mail import EmailMessage
 from django.contrib.auth.tokens import default_token_generator
+from carts.models import Cart, CartItem
+from carts.views import _cart_id
 from .forms import RegistrationForm
 from .models import Account
 
@@ -69,14 +71,21 @@ def activationPage(request, udib64, token):
         return redirect("register")
 
 def loginPage(request):
-
     if request.method == "POST":
         email = request.POST.get("email")
         password = request.POST.get("password")
         form = AuthenticationForm(request, data=request.POST)
         if form.is_valid():
             user = form.get_user()
+            try:
+                cart = Cart.objects.get(cart_id=_cart_id(request))
+                is_cart_item_exists = Cart.objects.filter(cart=cart).exists()
+                if is_cart_item_exists:
+                    cart_item = CartItem.objects.filter(cart=cart)
+            except:
+                pass
             login(request, user)
+            user.cartitem
             messages.success(request, "You have been logged in successfully.")
             return redirect("dashboard")
         else:
