@@ -71,6 +71,7 @@ def activationPage(request, udib64, token):
         return redirect("register")
 
 def loginPage(request):
+    existing_cart_item_variation = []
     if request.method == "POST":
         email = request.POST.get("email")
         password = request.POST.get("password")
@@ -82,11 +83,35 @@ def loginPage(request):
                 is_cart_item_exists = CartItem.objects.filter(cart=cart).exists()
                 if is_cart_item_exists:
                     cart_item = CartItem.objects.filter(cart=cart)
+
+                    user_cart_item = CartItem.objects.filter(user=user)
+                    id = []
+                    for item in user_cart_item:
+                        existing_cart_item_variation.append(list(item.variation.all()))
+                        id.append(item.id)
+                    product_variation = []
+
                     for item in cart_item:
-                        item.user = user
-                        item.save()
-            except (ValueError, OverflowError, TypeError) as e:
-                return HttpResponse(f"{e}")
+                        variations = item.variation.all()
+                        product_variation.append(list(variations))
+                        
+                    for variation in product_variation:
+                        if variation in existing_cart_item_variation:
+                            index = existing_cart_item_variation.index(variation)
+                            item_id = id[index]
+                            item = CartItem.objects.get(id=item_id)
+                            # cart_item_user = CartItem.objects.get(user=user, variation__variation=variation)
+                            # cart_item_cart = CartItem.objects.get(cart=cart, variation=variation)
+                            # cart_item_user.Quantity += cart_item_cart.Quantity
+                            item.Quantity += 1
+                            item.save()
+                        else:
+                            cart_item = CartItem.objects.filter(cart=cart)
+                            for item in cart_item:
+                                item.user = user
+                                item.save()
+            except (ValueError, OverflowError) as e:
+                return e
             login(request, user)
             messages.success(request, "You have been logged in successfully.")
             return redirect("dashboard")
