@@ -6,6 +6,7 @@ from .decorators import login_required_message
 from store.models import Product, Variation
 from .models import Cart, CartItem
 
+
 def _cart_id(request):
     cart = request.session.session_key
     if not cart:
@@ -166,8 +167,11 @@ def cart(request, total=0, quantity=0, tax = 0, grand_total = 0, cart_items=None
 @login_required_message(message="you have to login to checkout")
 def checkout(request, total=0, quantity=0, tax = 0, grand_total = 0, cart_items=None):
     try:
-        cart = Cart.objects.get(cart_id=_cart_id(request))
-        cart_items = CartItem.objects.filter(cart=cart, is_active=True)
+        if request.user.is_authenticated:
+            cart_items = CartItem.objects.filter(user=request.user, is_active=True)
+        else:
+            cart = Cart.objects.get(cart_id=_cart_id(request))
+            cart_items = CartItem.objects.filter(cart=cart, is_active=True)
         for cart_item in cart_items:
             total += (cart_item.product.price * cart_item.Quantity)
             quantity += cart_item.Quantity 
