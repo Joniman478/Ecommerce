@@ -12,8 +12,10 @@ from django.core.mail import EmailMessage
 from django.contrib.auth.tokens import default_token_generator
 from carts.models import Cart, CartItem
 from carts.views import _cart_id
+from urllib.parse import parse_qsl
 from .forms import RegistrationForm
 from .models import Account
+import requests
 
 def register(request):
     context = {}
@@ -110,11 +112,19 @@ def loginPage(request):
                             for item in cart_item:
                                 item.user = user
                                 item.save()
-            except (ValueError, OverflowError) as e:
-                return e
+            except:
+                pass
             login(request, user)
             messages.success(request, "You have been logged in successfully.")
-            return redirect("dashboard")
+            url = request.META.get("HTTP_REFERER")
+            try:
+                query = requests.utils.urlparse(url).query
+                params = dict(parse_qsl(query))
+                if "next" in params:
+                    nextPage = params["next"]
+                    return redirect(nextPage)
+            except:
+                return redirect("dashboard")
         else:
             messages.error(request, "Invalid email or password.")
     return render(request, "accounts/login.html")
