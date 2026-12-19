@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'store',
     'carts',
     'anymail',
+    'orders',
 ]
 
 MIDDLEWARE = [
