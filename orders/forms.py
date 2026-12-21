@@ -4,4 +4,4 @@ from .models import Order
 class OrderForm(forms.ModelForm):
     class Meta:
         model = Order
-        field = ["first_name", "last_name", "phone", "email", "country", "state", "city", "order_note", "address_line_1", "address_line_2",]
+        fields = ["first_name", "last_name", "phone", "email", "country", "state", "city", "order_note", "address_line_1", "address_line_2",]
