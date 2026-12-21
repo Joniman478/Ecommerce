@@ -11,7 +11,8 @@
 <div class="card">
     <div class="card-body">
         <h4 class="card-title mb-4">Billing Address</h4>
-        <form method="POST">
+        {% include 'includes/alerts.html' %}
+        <form method="POST" action="{% url 'place_order' %}">
        
             {% csrf_token %}
             <div class="form-row">
@@ -19,10 +20,10 @@
                     <label for="">First Name</label>
                     <input type="text" name="first_name" class="form-control" required>
                 </div>
-                <div class="col form-group">
-                    <label for="">Last Name</label>
-                    <input type="text" name="Last Name" class="form-control" required>
-                </div>
+            <div class="col form-group">
+                <label for="">Last Name</label>
+                <input type="text" name="last_name" class="form-control" required>
+            </div>
             </div>
             <div class="form-row">
                 <div class="col form-group">
@@ -31,7 +32,7 @@
                 </div>
                 <div class="col form-group">
                     <label for="">Phone Number</label>
-                    <input type="number" name="phone_number" class="form-control" required>
+                    <input type="number" name="phone" class="form-control" required>
                 </div>
             </div>
             <div class="form-row">
@@ -118,9 +119,9 @@
 			<a href="{% url 'store' %}" class="btn btn-light btn-block">Continue Shopping</a>
 		</div> <!-- card-body.// -->
 		</div> <!-- card.// -->
-
-</aside> <!-- col.// -->
 </form>
+</aside> <!-- col.// -->
+
 
 </div> <!-- row.// -->
 

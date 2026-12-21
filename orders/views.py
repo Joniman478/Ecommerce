@@ -1,11 +1,63 @@
 from django.shortcuts import render, redirect
 from django.http import HttpResponse
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
 from carts.models import CartItem
+from decimal import Decimal
+import datetime
+from .forms import OrderForm
+from .models import Order
 
-def place_order(request):
+@login_required(login_url="login")
+def place_order(request, tax=0,quantity = 0 ,total=0, grand_total=0):
     current_user = request.user
-    cart_items =  CartItem.objects.filter(user=current_user)
+    cart_items =  CartItem.objects.filter(user=current_user).select_related("product")
     if not cart_items:
         return redirect("store")
-    cart_items = CartItem.objects.filter(user=current_user)
-    return HttpResponse("Nice")
+    for item in cart_items:
+        total += item.product.price * item.Quantity
+        quantity += item.Quantity
+    tax = ((2/100)*total)
+    grand_total = tax + total
+    if request.method == "POST":
+        form = OrderForm(request.POST)
+        
+        if form.is_valid():
+            
+            data = Order()
+            data.user = current_user
+            data.first_name = form.cleaned_data["first_name"]
+            data.last_name = form.cleaned_data["last_name"]
+            data.phone = form.cleaned_data["phone"]
+            data.email = form.cleaned_data["email"]
+            data.address_line_1 = form.cleaned_data["address_line_1"]
+            data.address_line_2 = form.cleaned_data["address_line_2"]
+            data.country = form.cleaned_data["country"]
+            data.state = form.cleaned_data["state"]
+            data.order_note = form.cleaned_data["order_note"]
+            data.city = form.cleaned_data["city"]
+            
+            data.order_total = grand_total
+            data.tax = tax
+            
+            data.ip = request.META.get("REMOTE_ADDR")
+            
+            data.save()
+            
+            # generating order number
+            yr = int(datetime.date.today().strftime('%Y'))
+            mt = int(datetime.date.today().strftime('%m'))
+            dt = int(datetime.date.today().strftime('%d'))
+            d = datetime.date(yr,mt,dt)
+            current_date = d.strftime("%Y%m%d")
+            
+            data.order_number = current_date + str(data.id)
+            data.save()
+            
+            messages.success(request, "order successfully sent")
+            return redirect("checkout")
+        else:
+            messages.error(request, form.errors)
+            return redirect("checkout")
+    return render(request, "store/checkout.html")
+
