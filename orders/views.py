@@ -61,3 +61,6 @@ def place_order(request, tax=0,quantity = 0 ,total=0, grand_total=0):
             return redirect("checkout")
     return render(request, "store/checkout.html")
 
+@login_required(login_url="login")
+def payment(request):
+    return render(request, "orders/payments.html")
