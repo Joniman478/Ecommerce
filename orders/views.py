@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from carts.models import CartItem
 from decimal import Decimal
+from .chapa import generate_tx_ref
 import datetime
 from .forms import OrderForm
 from .models import Order
@@ -42,9 +43,8 @@ def place_order(request, tax=0,quantity = 0 ,sub_total=Decimal("0"), grand_total
             data.state = form.cleaned_data["state"]
             data.order_note = form.cleaned_data["order_note"]
             data.city = form.cleaned_data["city"]
-            
-            data.order_total = grand_total
-            data.tax = tax
+            data.order_total = float(grand_total)
+            data.tax = float(tax)
             
             data.ip = request.META.get("REMOTE_ADDR")
             
@@ -59,13 +59,14 @@ def place_order(request, tax=0,quantity = 0 ,sub_total=Decimal("0"), grand_total
             
             order_number = current_date + str(data.id)
             data.order_number = order_number
+            data.chapa_tx_ref = generate_tx_ref(order_number)
             data.save()
 
-            order =  Order.objects.get(user=current_user, is_ordered= False, order_number=order_number)
+            order =  data
             context = {
                 "order":order,
                 "cart_items":cart_items,
-                "total":total,
+                "total":sub_total,
                 "tax":tax,
                 "grand_total":grand_total,
             }
