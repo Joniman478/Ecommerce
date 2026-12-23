@@ -38,6 +38,13 @@ class Order(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    #Chapa implementation model
+    chapa_tx_ref = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    chapa_reference = models.CharField(max_length=255, null=True, blank=True)
+    chapa_status = models.CharField(max_length=50, blank=True, default="")
+    chapa_paid_at = models.DateTimeField(null=True, blank=True)
+    
+
     def full_name(self):
         return f"{self.first_name} {self.last_name}"
 
