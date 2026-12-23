@@ -9,16 +9,22 @@ from .forms import OrderForm
 from .models import Order
 
 @login_required(login_url="login")
-def place_order(request, tax=0,quantity = 0 ,total=0, grand_total=0):
+def place_order(request, tax=0,quantity = 0 ,sub_total=Decimal("0"), grand_total=Decimal("0")):
     current_user = request.user
-    cart_items =  CartItem.objects.filter(user=current_user).select_related("product")
+    cart_items =  CartItem.objects.filter(user=current_user, is_active=True).select_related("product")
     if not cart_items:
         return redirect("store")
     for item in cart_items:
-        total += item.product.price * item.Quantity
+        if not item.product.is_available:
+            messages.error(request, f"{item.product.product_name} is unavailable")
+            return redirect("checkout")
+        if item.Quantity > item.product.stock:
+            messages.error(request, f"Not enough stock for {item.product.product_name}")
+            return redirect("checkout")
+        sub_total += Decimal(str(item.product.price)) * item.Quantity
         quantity += item.Quantity
-    tax = ((2/100)*total)
-    grand_total = tax + total
+    tax = (sub_total * Decimal("0.15")).quantize(Decimal("0.01"))
+    grand_total = (tax + sub_total).quantize(Decimal("0.01"))
     if request.method == "POST":
         form = OrderForm(request.POST)
         
