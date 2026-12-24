@@ -1,10 +1,13 @@
-from django.shortcuts import render, redirect
-from django.http import HttpResponse
+from django.shortcuts import render, redirect, get_object_or_404
+from django.http import HttpResponse, HttpResponseBadRequest
+from django.urls import reverse
+from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from carts.models import CartItem
 from decimal import Decimal
-from .chapa import generate_tx_ref
+from django.conf import settings
+from .chapa import generate_tx_ref, ChapaClient, ChapaError
 import datetime
 from .forms import OrderForm
 from .models import Order
@@ -81,3 +84,45 @@ def place_order(request, tax=0,quantity = 0 ,sub_total=Decimal("0"), grand_total
 @login_required(login_url="login")
 def payment(request):
     return render(request, "orders/payments.html")
+
+@login_required(login_url="login")
+def start_chapa_payment(request, order_id):
+    order = get_object_or_404(Order, pk=order_id, user=request.user)
+
+    if order.chapa_paid_at:
+        messages.info(request, "this order has already been paid.")
+        return redirect("payment")
+
+    if not order.chapa_tx_ref:
+        messages.error(request, "this order has no payment reference")
+        return redirect("payment")
+
+    payload = {
+        "amount": f"{order.order_total:.2f}",
+        "currency": settings.CHAPA_CURRENCY,
+        "email": order.email,
+        "first_name": order.first_name,
+        "last_name": order.last_name,
+        "phone_number": order.phone,
+        "tx_ref": order.chapa_tx_ref,
+        "return_url": request.build_absolute_uri(reverse("payment")),
+    }
+
+    try:
+        result = ChapaClient().initialize(payload)
+    except ChapaError as exc:
+        messages.error(request, str(exc))
+        return redirect("payment")
+
+    checkout_url = (
+        result.get("data", {}).get("checkout_url")
+        or result.get("checkout_url")
+    )
+
+    if not checkout_url:
+        messages.error(request, "Chapa did not return a checkout URL.")
+        return redirect("payment")
+
+    order.chapa_status = "initialized"
+    order.save(update_fields=["chapa_status", "updated_at"])
+    return redirect(checkout_url)
