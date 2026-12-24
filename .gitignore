@@ -176,3 +176,4 @@ cython_debug/
 .postman/resources.yaml
 postman/globals/workspace.globals.yaml
 /postman
+db copy.sqlite3
