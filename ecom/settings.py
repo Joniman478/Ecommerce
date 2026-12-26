@@ -162,4 +162,7 @@ if not CHAPA_PRIVATE_KEY:
 
 CHAPA_BASE_URL = os.getenv("CHAPA_BASE_URL", "https://api.chapa.global/v2").rstrip("/")
 CHAPA_CURRENCY = os.getenv("CHAPA_CURRENCY", "ETB") 
+CSRF_TRUSTED_ORIGINS = [
+    "https://*.tunnl.gg",
+]
 

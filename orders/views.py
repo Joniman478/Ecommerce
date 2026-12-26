@@ -27,7 +27,7 @@ def place_order(request, tax=0,quantity = 0 ,sub_total=Decimal("0"), grand_total
             return redirect("checkout")
         sub_total += Decimal(str(item.product.price)) * item.Quantity
         quantity += item.Quantity
-    tax = (sub_total * Decimal("0.15")).quantize(Decimal("0.01"))
+    tax = (sub_total * Decimal("0.02")).quantize(Decimal("0.01"))
     grand_total = (tax + sub_total).quantize(Decimal("0.01"))
     if request.method == "POST":
         form = OrderForm(request.POST)
@@ -97,6 +97,7 @@ def start_chapa_payment(request, order_id):
         messages.error(request, "this order has no payment reference")
         return redirect("payment")
     cents = int((order.order_total*Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    TUNNEL_URL = "https://tunnl.gg"
     payload = {
         "amount": cents,
         "currency": settings.CHAPA_CURRENCY,
@@ -107,13 +108,14 @@ def start_chapa_payment(request, order_id):
             "email": order.email,
             "phone_number": order.phone,
         },
-        "return_url": request.build_absolute_uri(reverse("payment")),
+        "callback_url": f"{TUNNEL_URL}/payments/webhook/",
+        "return_url": f"{TUNNEL_URL}/payments/success/",
         "meta": {
             "order_id": str(order.id)
         }
     }
     try:
-        result = ChapaClient().initialize(payload)
+        result = ChapaClient().initialize(payload, idempotency_key=order.chapa_tx_ref)
         print("it has initialized")
     except ChapaError as exc:
         messages.error(request, str(exc))
