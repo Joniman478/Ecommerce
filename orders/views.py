@@ -114,7 +114,7 @@ def start_chapa_payment(request, order_id):
     }
     try:
         result = ChapaClient().initialize(payload)
-        print("in has initialized")
+        print("it has initialized")
     except ChapaError as exc:
         messages.error(request, str(exc))
         print(f"a problem: {exc}")
