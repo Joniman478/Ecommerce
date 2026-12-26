@@ -13,21 +13,25 @@ class ChapaError(Exception):
 class ChapaClient:
     def __init__(self):
         self.base_url = settings.CHAPA_BASE_URL.rstrip("/")
-        self.secret = settings.CHAPA_SECRET_KEY
+        self.secret = settings.CHAPA_PRIVATE_KEY
 
         if not self.secret:
-            raise ChapaError("CHAPA_SECRET_KEY is not configured")
+            raise ChapaError("CHAPA_PRIVATE_KEY is not configured")
 
-    def request(self, method, path, payload=None):
+    def request(self, method, path, payload=None, idempotency_key=None):
         url = f"{self.base_url}/{path.lstrip('/')}"
         try:
+            headers={
+                                "Authorization": f"Bearer {self.secret}",
+                                "Accept": "application/json",
+                                "Content-Type": "application/json",
+                                }
+            if idempotency_key:
+                headers["Idempotency-key"] = idempotency_key
             response = requests.request(
                 method,
                 url,
-                headers={
-                    "Authorization": f"Bearer {self.secret}",
-                    "Accept": "application/json",
-                },
+                headers=headers,
                 json=payload,
                 timeout=15
             )
@@ -45,8 +49,8 @@ class ChapaClient:
 
         return data
 
-    def initialize(self, payload):
-        return self.request("POST", "transaction/initialize", payload)
+    def initialize(self, payload, idempotency_key=None):
+        return self.request("POST", "payments/hosted", payload, idempotency_key=idempotency_key)
 
     def verify(self, tx_ref):
         encoded_tx_ref = quote(tx_ref, safe="")

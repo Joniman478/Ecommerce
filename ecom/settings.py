@@ -156,10 +156,10 @@ EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-CHAPA_SECRET_KEY = os.getenv("CHAPA_SECRET_KEY")
-if not CHAPA_SECRET_KEY:
-    raise ImproperlyConfigured("CHAPA_SECRET_KEY is not configured")
+CHAPA_PRIVATE_KEY = os.getenv("CHAPA_PRIVATE_KEY")
+if not CHAPA_PRIVATE_KEY:
+    raise ImproperlyConfigured("CHAPA_PRIVATE_KEY is not configured")
 
-CHAPA_BASE_URL = os.getenv("CHAPA_BASE_URL", "https://api.chapa.co/v1").rstrip("/")
-CHAPA_CURRENCY = os.getenv("CHAPA_CURRENCY", "ETB")
+CHAPA_BASE_URL = os.getenv("CHAPA_BASE_URL", "https://api.chapa.global/v2").rstrip("/")
+CHAPA_CURRENCY = os.getenv("CHAPA_CURRENCY", "ETB") 
 

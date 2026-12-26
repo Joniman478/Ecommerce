@@ -5,7 +5,7 @@ from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from carts.models import CartItem
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from django.conf import settings
 from .chapa import generate_tx_ref, ChapaClient, ChapaError
 import datetime
@@ -75,7 +75,7 @@ def place_order(request, tax=0,quantity = 0 ,sub_total=Decimal("0"), grand_total
             }
             
             messages.success(request, "order successfully sent")
-            return render(request, "orders/payments.html"  ,context)
+            return redirect("chapa_start", order_id=order.id)
         else:
             messages.error(request, form.errors)
             return redirect("checkout")
@@ -96,33 +96,42 @@ def start_chapa_payment(request, order_id):
     if not order.chapa_tx_ref:
         messages.error(request, "this order has no payment reference")
         return redirect("payment")
-
+    cents = int((order.order_total*Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
     payload = {
-        "amount": f"{order.order_total:.2f}",
+        "amount": cents,
         "currency": settings.CHAPA_CURRENCY,
-        "email": order.email,
-        "first_name": order.first_name,
-        "last_name": order.last_name,
-        "phone_number": order.phone,
-        "tx_ref": order.chapa_tx_ref,
+        "merchant_reference": order.chapa_tx_ref,
+        "customer": {
+            "first_name": order.first_name,
+            "last_name": order.last_name,
+            "email": order.email,
+            "phone_number": order.phone,
+        },
         "return_url": request.build_absolute_uri(reverse("payment")),
+        "meta": {
+            "order_id": str(order.id)
+        }
     }
-
     try:
         result = ChapaClient().initialize(payload)
+        print("in has initialized")
     except ChapaError as exc:
         messages.error(request, str(exc))
+        print(f"a problem: {exc}")
         return redirect("payment")
-
+    print("after initilailzing")
     checkout_url = (
         result.get("data", {}).get("checkout_url")
         or result.get("checkout_url")
     )
+    print("got the checkout url")
 
     if not checkout_url:
         messages.error(request, "Chapa did not return a checkout URL.")
+        print("chapa did not return a checkout url")
         return redirect("payment")
-
+    print(result.keys())
     order.chapa_status = "initialized"
     order.save(update_fields=["chapa_status", "updated_at"])
+    print("it succedded")
     return redirect(checkout_url)
