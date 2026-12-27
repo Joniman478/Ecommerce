@@ -86,6 +86,7 @@ def payment(request):
     return render(request, "orders/payments.html")
 
 @login_required(login_url="login")
+@require_POST
 def start_chapa_payment(request, order_id):
     order = get_object_or_404(Order, pk=order_id, user=request.user)
 
