@@ -166,3 +166,12 @@ CSRF_TRUSTED_ORIGINS = [
     "https://*.tunnl.gg",
 ]
 
+CHAPA_PUBLIC_BASE_URL = os.getenv("CHAPA_PUBLIC_BASE_URL", "").rstrip("/")
+CHAPA_CALLBACK_URL = os.getenv("CHAPA_CALLBACK_URL", "")
+
+if CHAPA_PUBLIC_BASE_URL and not CHAPA_PUBLIC_BASE_URL.startswith("https://"):
+    raise ImproperlyConfigured("CHAPA_PUBLIC_BASE_URL must use HTTPS")
+
+if CHAPA_CALLBACK_URL and not CHAPA_CALLBACK_URL.startswith("https://"):
+    raise ImproperlyConfigured("CHAPA_CALLBACK_URL must use HTTPS")
+

@@ -75,15 +75,18 @@ def place_order(request, tax=0,quantity = 0 ,sub_total=Decimal("0"), grand_total
             }
             
             messages.success(request, "order successfully sent")
-            return redirect("chapa_start", order_id=order.id)
+            return redirect("payment", order_id=order.id)
         else:
             messages.error(request, form.errors)
             return redirect("checkout")
     return render(request, "store/checkout.html")
 
 @login_required(login_url="login")
-def payment(request):
-    return render(request, "orders/payments.html")
+def payment(request, order_id):
+    order = get_object_or_404(Order, pk=order_id, user=request.user)
+    cart_items = CartItem.objects.filter(user=request.user, is_active=True).select_related("product")
+    context = {"order":order, "cart_items":cart_items, "total":order.order_total - order.tax,"tax":order.tax ,"grand_total":order.order_total}
+    return render(request, "orders/payments.html", context)
 
 @login_required(login_url="login")
 @require_POST
@@ -92,11 +95,11 @@ def start_chapa_payment(request, order_id):
 
     if order.chapa_paid_at:
         messages.info(request, "this order has already been paid.")
-        return redirect("payment")
+        return redirect("payment", order_id=order.id)
 
     if not order.chapa_tx_ref:
         messages.error(request, "this order has no payment reference")
-        return redirect("payment")
+        return redirect("payment", order_id=order.id)
     cents = int((order.order_total*Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
     TUNNEL_URL = "https://tunnl.gg"
     payload = {
@@ -121,7 +124,7 @@ def start_chapa_payment(request, order_id):
     except ChapaError as exc:
         messages.error(request, str(exc))
         print(f"a problem: {exc}")
-        return redirect("payment")
+        return redirect("payment", order_id=order.id)
     print("after initilailzing")
     checkout_url = (
         result.get("data", {}).get("checkout_url")
@@ -132,7 +135,7 @@ def start_chapa_payment(request, order_id):
     if not checkout_url:
         messages.error(request, "Chapa did not return a checkout URL.")
         print("chapa did not return a checkout url")
-        return redirect("payment")
+        return redirect("payment", order_id=order.id)
     print(result.keys())
     order.chapa_status = "initialized"
     order.save(update_fields=["chapa_status", "updated_at"])
