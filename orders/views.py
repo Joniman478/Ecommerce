@@ -102,6 +102,10 @@ def start_chapa_payment(request, order_id):
         return redirect("payment", order_id=order.id)
     cents = int((order.order_total*Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
     TUNNEL_URL = "https://tunnl.gg"
+    return_url = (
+        f"{settings.CHAPA_PUBLIC_BASE_URL}"
+        f"{reverse("payment", args=[order.id])}"
+    )
     payload = {
         "amount": cents,
         "currency": settings.CHAPA_CURRENCY,
@@ -112,32 +116,27 @@ def start_chapa_payment(request, order_id):
             "email": order.email,
             "phone_number": order.phone,
         },
-        "callback_url": f"{TUNNEL_URL}/payments/webhook/",
-        "return_url": f"{TUNNEL_URL}/payments/success/",
+        "callback_url": settings.CHAPA_CALLBACK_URL,
+        "return_url": return_url,
         "meta": {
             "order_id": str(order.id)
         }
     }
     try:
         result = ChapaClient().initialize(payload, idempotency_key=order.chapa_tx_ref)
-        print("it has initialized")
+        
     except ChapaError as exc:
         messages.error(request, str(exc))
-        print(f"a problem: {exc}")
         return redirect("payment", order_id=order.id)
-    print("after initilailzing")
+    
     checkout_url = (
         result.get("data", {}).get("checkout_url")
         or result.get("checkout_url")
     )
-    print("got the checkout url")
 
     if not checkout_url:
         messages.error(request, "Chapa did not return a checkout URL.")
-        print("chapa did not return a checkout url")
         return redirect("payment", order_id=order.id)
-    print(result.keys())
     order.chapa_status = "initialized"
     order.save(update_fields=["chapa_status", "updated_at"])
-    print("it succedded")
     return redirect(checkout_url)
