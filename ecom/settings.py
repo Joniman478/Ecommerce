@@ -169,9 +169,19 @@ CSRF_TRUSTED_ORIGINS = [
 CHAPA_PUBLIC_BASE_URL = os.getenv("CHAPA_PUBLIC_BASE_URL", "").rstrip("/")
 CHAPA_CALLBACK_URL = os.getenv("CHAPA_CALLBACK_URL", "")
 
-if CHAPA_PUBLIC_BASE_URL and not CHAPA_PUBLIC_BASE_URL.startswith("https://"):
+if not CHAPA_PUBLIC_BASE_URL:
+    raise ImproperlyConfigured("CHAPA_PUBLIC_BASE_URL is not configured")
+
+if not CHAPA_CALLBACK_URL:
+    raise ImproperlyConfigured("CHAPA_CALLBACK_URL is not configured")
+
+if not CHAPA_PUBLIC_BASE_URL.startswith("https://"):
     raise ImproperlyConfigured("CHAPA_PUBLIC_BASE_URL must use HTTPS")
 
-if CHAPA_CALLBACK_URL and not CHAPA_CALLBACK_URL.startswith("https://"):
+if not CHAPA_CALLBACK_URL.startswith("https://"):
     raise ImproperlyConfigured("CHAPA_CALLBACK_URL must use HTTPS")
 
+CHAPA_WEBHOOK_SECRET = os.getenv("CHAPA_WEBHOOK_SECRET")
+
+if not CHAPA_WEBHOOK_SECRET:
+    raise ImproperlyConfigured("CHAPA_WEBHOOK_SECRET is not configured")

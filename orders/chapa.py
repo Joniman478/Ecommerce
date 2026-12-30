@@ -55,4 +55,10 @@ class ChapaClient:
     def verify(self, tx_ref):
         encoded_tx_ref = quote(tx_ref, safe="")
         return self.request("GET", f"transaction/verify/{encoded_tx_ref}")
-    
+
+    def verify_payment(self, payment_reference):
+        encoded_reference = quote(payment_reference, safe="")
+        return self.request(
+            "GET", f"payments/{encoded_reference}/verify",
+        )
+        

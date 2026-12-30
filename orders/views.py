@@ -1,3 +1,8 @@
+import hashlib
+import hmac
+import json
+import base64
+import logging
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.urls import reverse
@@ -7,10 +12,15 @@ from django.contrib import messages
 from carts.models import CartItem
 from decimal import Decimal, ROUND_HALF_UP
 from django.conf import settings
-from .chapa import generate_tx_ref, ChapaClient, ChapaError
+from django.db import transaction
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
 import datetime
+from .chapa import generate_tx_ref, ChapaClient, ChapaError
 from .forms import OrderForm
 from .models import Order
+
+logger = logging.getLogger(__name__)
 
 @login_required(login_url="login")
 def place_order(request, tax=0,quantity = 0 ,sub_total=Decimal("0"), grand_total=Decimal("0")):
@@ -101,7 +111,7 @@ def start_chapa_payment(request, order_id):
         messages.error(request, "this order has no payment reference")
         return redirect("payment", order_id=order.id)
     cents = int((order.order_total*Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-    TUNNEL_URL = "https://tunnl.gg"
+    
     return_url = (
         f"{settings.CHAPA_PUBLIC_BASE_URL}"
         f"{reverse("payment", args=[order.id])}"
@@ -140,3 +150,220 @@ def start_chapa_payment(request, order_id):
     order.chapa_status = "initialized"
     order.save(update_fields=["chapa_status", "updated_at"])
     return redirect(checkout_url)
+
+def chapa_signature_is_valid(raw_body, signature):
+    if not signature:
+        return False
+
+    provided = signature.strip()
+    if provided.lower().startswith("sha256="):
+        provided = provided[7:]
+
+    secret = settings.CHAPA_WEBHOOK_SECRET.encode("utf-8")
+    candidates = [raw_body]
+
+    try:
+        parsed_body = json.loads(raw_body)
+        candidates.append(
+            json.dumps(
+                parsed_body,
+                ensure_ascii=False,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        )
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        pass
+
+    expected_digests = [
+        hmac.new(secret, candidate, hashlib.sha256).digest()
+        for candidate in candidates
+    ]
+
+    if len(provided) == 64:
+        try:
+            supplied = bytes.fromhex(provided)
+        except ValueError:
+            return False
+        return any(
+            hmac.compare_digest(expected, supplied)
+            for expected in expected_digests
+        )
+
+    try:
+        supplied = base64.b64decode(provided, validate=True)
+    except (ValueError, base64.binascii.Error):
+        return False
+    return any(
+        hmac.compare_digest(expected, supplied)
+        for expected in expected_digests
+    )
+
+@csrf_exempt
+@require_POST
+def chapa_callback(request):
+    signature = request.headers.get("x-chapa-signature")
+    raw_body = request.body
+
+    logger.info(
+        "Chapa webhook received: path=%s signature_present=%s signature_length=%s "
+        "signature_prefix=%s body_length=%s",
+        request.path,
+        bool(signature),
+        len(signature) if signature else 0,
+        signature[:7] if signature else "",
+        len(raw_body),
+    )
+
+    if not chapa_signature_is_valid(raw_body, signature):
+        logger.warning("Chapa webhook signature rejected: path=%s", request.path)
+        return HttpResponse(status=401)
+
+    try:
+        payload = json.loads(raw_body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return HttpResponse(status=400)
+    webhook_type = payload.get("webhook_type")
+    event = payload.get("event")
+    is_v2_payment_success = (
+        webhook_type == "payment" and event == "payment.success"
+    )
+    is_standard_charge_success = (
+        webhook_type is None and event == "charge.success"
+    )
+
+    if not (is_v2_payment_success or is_standard_charge_success):
+        logger.info(
+            "Chapa webhook ignored: webhook_type=%s event=%s",
+            webhook_type,
+            event,
+        )
+        return HttpResponse(status=200)
+
+    merchant_reference = (
+        payload.get("merchant_reference")
+        or payload.get("tx_ref")
+    )
+    chapa_reference = (
+        payload.get("chapa_reference")
+        or payload.get("reference")
+    )
+
+    if not merchant_reference:
+        logger.warning(
+            "Chapa webhook missing merchant reference: merchant_reference_present=%s "
+            "tx_ref_present=%s",
+            bool(merchant_reference),
+            bool(payload.get("tx_ref")),
+        )
+        return HttpResponse(status=400)
+    
+    order = Order.objects.filter(chapa_tx_ref=merchant_reference).first()
+    if not order:
+        logger.warning(
+            "Chapa webhook order not found: merchant_reference=%s",
+            merchant_reference,
+        )
+        return HttpResponse(status=404)
+
+    try:
+        result = ChapaClient().verify_payment(merchant_reference)
+    except ChapaError as exc:
+        logger.error("Chapa verification request failed: %s", exc)
+        return HttpResponse(status=500)
+
+    data = result.get("data", {})
+    if not isinstance(data, dict):
+        return HttpResponse(status=500)
+
+    status = str(data.get("status", "")).upper()
+    if status != "SUCCESS":
+        logger.warning(
+            "Chapa verification status not successful: order_id=%s status=%s",
+            order.pk,
+            data.get("status"),
+        )
+        return HttpResponse(status=200)
+
+    expected_cents = int(
+        (order.order_total * Decimal("100")).quantize(
+            Decimal("1"),
+            rounding=ROUND_HALF_UP,
+        )
+    )
+
+    try:
+        verified_amount = int(data.get("amount"))
+    except (TypeError, ValueError):
+        return HttpResponse(status=200)
+
+    try:
+        verified_service_fee = int(data.get("service_fee"))
+    except (TypeError, ValueError):
+        logger.warning(
+            "Chapa verification service fee missing: order_id=%s",
+            order.pk,
+        )
+        return HttpResponse(status=200)
+
+    expected_gross_cents = expected_cents + verified_service_fee
+    if verified_service_fee < 0 or verified_amount != expected_gross_cents:
+        logger.warning(
+            "Chapa verification amount mismatch: order_id=%s gross=%s "
+            "merchant=%s fee=%s",
+            order.pk,
+            verified_amount,
+            expected_cents,
+            verified_service_fee,
+        )
+        return HttpResponse(status=200)
+
+    if data.get("currency") != settings.CHAPA_CURRENCY:
+        logger.warning(
+            "Chapa verification currency mismatch: order_id=%s verified=%s expected=%s",
+            order.pk,
+            data.get("currency"),
+            settings.CHAPA_CURRENCY,
+        )
+        return HttpResponse(status=200)
+
+    if data.get("merchant_reference") != order.chapa_tx_ref:
+        logger.warning(
+            "Chapa verification merchant reference mismatch: order_id=%s",
+            order.pk,
+        )
+        return HttpResponse(status=200)
+
+    if (
+        is_v2_payment_success
+        and data.get("chapa_reference") != chapa_reference
+    ):
+        logger.warning(
+            "Chapa verification Chapa reference mismatch: order_id=%s",
+            order.pk,
+        )
+        return HttpResponse(status=200)
+
+    with transaction.atomic():
+        locked_order = Order.objects.select_for_update().get(pk=order.pk)
+
+        if locked_order.chapa_paid_at:
+            return HttpResponse(status=200)
+
+        locked_order.chapa_reference = data["chapa_reference"]
+        locked_order.chapa_status = "paid"
+        locked_order.chapa_paid_at = timezone.now()
+        locked_order.save(
+            update_fields=[
+                "chapa_reference",
+                "chapa_status",
+                "chapa_paid_at",
+                "updated_at",
+            ]
+        )
+
+    logger.info(
+        "Chapa payment marked paid: order_id=%s merchant_reference=%s",
+        locked_order.pk,
+        merchant_reference,
+    )
+    return HttpResponse(status=200)
