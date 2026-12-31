@@ -59,7 +59,17 @@ class OrderProduct(models.Model):
     payment = models.ForeignKey(Payment, on_delete=models.SET_NULL, blank=True, null=True)
     user = models.ForeignKey(Account, on_delete=models.CASCADE)
     product = models.ForeignKey(Product, on_delete=models.CASCADE)
-    variation = models.ForeignKey(Variation, on_delete=models.CASCADE)
+    variation = models.ForeignKey(
+        Variation,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+    )
+    variations = models.ManyToManyField(
+        Variation,
+        blank=True,
+        related_name="order_products",
+    )
     color = models.CharField(max_length=100)
     size = models.CharField(max_length=100)
     quantity = models.IntegerField()
