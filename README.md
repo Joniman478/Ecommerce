@@ -53,6 +53,17 @@ A robust, modern full-stack e-commerce web application built with **Python**, **
 - **Tax & Total Calculations**: Computes item sub-totals, applies percentage-based tax (2%), and calculates grand totals dynamically.
 - **Cart Counter Badge**: `carts.context_processors.counter` maintains an accurate item count displayed in the navbar badge across all pages.
 
+### 💳 Chapa Hosted Checkout (`orders`)
+- **V2 Hosted Checkout**: Server-side initialization redirects customers to Chapa’s hosted test payment window.
+- **Server-Calculated Totals**: Order totals are recalculated from cart products and stored before payment initialization.
+- **Cents-Based Amounts**: Decimal order totals are converted to minor units for the Chapa V2 API.
+- **Unique Payment References**: Each order receives a unique `chapa_tx_ref` for initialization, verification, and webhook matching.
+- **Signed Webhooks**: `x-chapa-signature` requests are verified with HMAC SHA256.
+- **Server-Side Verification**: Successful webhook events are rechecked through Chapa’s V2 verification endpoint.
+- **Idempotent Payment Status**: Duplicate webhook deliveries are acknowledged without resetting `chapa_paid_at`.
+- **Verified Payment State**: Verified success sets `chapa_status` to `paid`, populates `chapa_paid_at`, and stores `chapa_reference`.
+- **Fulfillment Boundary**: Cart clearing, stock decrement, `OrderProduct` creation, and final order fulfillment are not yet implemented.
+
 ### 🎨 Responsive Frontend & UI/UX
 - Responsive design tailored for mobile, tablet, and desktop screens.
 - Styled using **Bootstrap 4**, **Font Awesome 5**, and custom CSS.
@@ -92,6 +103,11 @@ Ecommerce/
 │   ├── context_processors.py# Global menu category links processor
 │   ├── models.py           # Category model and slug generation
 │   └── views.py            # Category views
+├── orders/                 # Order creation, Chapa checkout, webhook verification
+│   ├── chapa.py            # Chapa V2 API client and transaction reference generation
+│   ├── models.py           # Payment, Order, and OrderProduct models
+│   ├── urls.py             # Checkout, payment review, start, and callback routes
+│   └── views.py            # Order creation, hosted checkout, webhook verification
 ├── store/                  # Product catalog, variations, search & details
 │   ├── models.py           # Product and Variation models
 │   ├── urls.py             # Store, detail, category filter, and search routes
@@ -224,6 +240,25 @@ Ensure you have the following installed on your machine:
    ```
    Follow the prompts to enter your first name, last name, username, email, and password.
 
+6. **Configure environment variables**:
+   Copy `.env.example` to `.env` and replace placeholders. Chapa test-mode values are required for hosted checkout:
+   ```dotenv
+   DJANGO_SECRET_KEY=replace-with-a-new-django-secret
+   DJANGO_DEBUG=True
+   DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost
+   CHAPA_PRIVATE_KEY=replace-with-your-chapa-v2-test-private-key
+   CHAPA_BASE_URL=https://api.chapa.global/v2
+   CHAPA_CURRENCY=ETB
+   CHAPA_PUBLIC_BASE_URL=https://replace-with-your-public-tunnel-host.example
+   CHAPA_CALLBACK_URL=https://replace-with-your-public-tunnel-host.example/orders/chapa/callback/
+   CHAPA_WEBHOOK_SECRET=replace-with-your-dashboard-webhook-secret-hash
+   ```
+   - `CHAPA_PRIVATE_KEY` is the V2 test private key, not the public key.
+   - `CHAPA_PUBLIC_BASE_URL` must be a public HTTPS host for Chapa redirects.
+   - `CHAPA_CALLBACK_URL` must point to a real public HTTPS Django callback route.
+   - `CHAPA_WEBHOOK_SECRET` must exactly match the Secret Hash configured in Chapa Dashboard → Webhooks.
+   - Never commit `.env` or expose private keys/signature secrets.
+
 ---
 
 ### Running the Development Server
@@ -256,6 +291,11 @@ Open your browser and navigate to:
 | `/cart/remove_cart_item/<product_id>/<cart_item_id>/` | Completely remove item from cart | `carts` |
 | `/accounts/register/` | Customer account registration | `accounts` |
 | `/accounts/login/` | Customer login view | `accounts` |
+| `/orders/place_order/` | Create an order from the authenticated cart | `orders` |
+| `/orders/payment/<order_id>/` | Review order and start hosted checkout | `orders` |
+| `/orders/chapa/start/<order_id>/` | POST-only Chapa hosted checkout initialization | `orders` |
+| `/orders/chapa/callback/` | Signed Chapa webhook callback and server verification | `orders` |
+| `/orders/chapa` | Dashboard webhook alias for the callback view | `orders` |
 | `/admin/` | Django Administration dashboard | `django.contrib.admin` |
 
 ---
@@ -273,7 +313,8 @@ The Django admin panel is customized for full control over store inventory and u
 
 ## 🗺️ Roadmap & Planned Enhancements
 
-- [ ] **Payment Gateways**: Integrate Stripe and PayPal checkout flows.
+- [ ] **Chapa Fulfillment**: Clear the cart, decrement stock, create `OrderProduct` rows, and mark orders fulfilled after verified payment.
+- [ ] **Additional Payment Gateways**: Evaluate Stripe or PayPal checkout flows.
 - [ ] **Order Management**: Order placement, order status tracking, and printable PDF invoices.
 - [ ] **Email Verification**: Account activation tokens via SMTP email.
 - [ ] **User Dashboard**: Order history, shipping address management, and password reset flows.
