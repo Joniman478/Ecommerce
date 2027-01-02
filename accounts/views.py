@@ -15,6 +15,7 @@ from carts.views import _cart_id
 from urllib.parse import parse_qsl
 from .forms import RegistrationForm
 from .models import Account
+from orders.models import Order
 import requests
 
 def register(request):
@@ -137,7 +138,20 @@ def logoutPage(request):
 
 @login_required(login_url="login")
 def dashboard(request):
-    return render(request, "accounts/dashboard.html")
+    orders = (
+        Order.objects
+        .filter(user=request.user)
+        .select_related("payment")
+        .prefetch_related("orderproduct_set__product", "orderproduct_set__variations")
+        .order_by("-created_at")
+    )
+    context = {
+        "orders": orders,
+        "order_count": orders.count(),
+        "paid_order_count": orders.filter(chapa_paid_at__isnull=False).count(),
+        "fulfilled_order_count": orders.filter(is_ordered=True).count(),
+    }
+    return render(request, "accounts/dashboard.html", context)
 
 def forgotpassword(request):
     if request.method == "POST":

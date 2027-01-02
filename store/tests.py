@@ -35,6 +35,27 @@ class ReviewAndDashboardTests(TestCase):
             category=self.category,
         )
         self.order = Order.objects.create(
+            user=self.user,
+            order_number="TEST-DASHBOARD",
+            chapa_tx_ref="test-merchant-reference",
+            chapa_reference="test-chapa-reference",
+            chapa_status="paid",
+            chapa_paid_at=timezone.now(),
+            first_name="Test",
+            last_name="User",
+            phone="0912345678",
+            email="review@example.com",
+            address_line_1="Test",
+            country="ET",
+            state="Addis",
+            city="Addis",
+            order_total=Decimal("10.00"),
+            tax=Decimal("0.00"),
+            status="Accepted",
+            ip="127.0.0.1",
+            is_ordered=True,
+        )
+
     def test_authenticated_user_can_create_and_update_review(self):
         self.client.force_login(self.user)
         url = f"/store/review/{self.product.pk}/"
@@ -60,5 +81,15 @@ class ReviewAndDashboardTests(TestCase):
         self.assertEqual(review.comment, "Updated review")
         self.assertEqual(Review.objects.count(), 1)
 
+    def test_dashboard_shows_real_order(self):
+        self.client.force_login(self.user)
+        response = self.client.get(
+            "/accounts/dashboard/",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "TEST-DASHBOARD")
+        self.assertContains(response, "Paid orders:")
+        self.assertContains(response, "Fulfilled orders:")
 
 # Create your tests here.

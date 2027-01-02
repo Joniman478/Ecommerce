@@ -29,6 +29,7 @@ A robust, modern full-stack e-commerce web application built with **Python**, **
 - **Registration & Validation**: Clean user signup flow capturing first name, last name, phone number, email, and securely hashed passwords.
 - **Custom Account Manager**: Streamlined user and superuser creation with granular permission controls (`is_admin`, `is_staff`, `is_active`, `is_superadmin`).
 - **User Dashboard Views**: Templates and route handlers prepared for user registration, login, and profile operations.
+- **Functional Account Dashboard**: Shows real orders, payment state, fulfillment state, delivery details, and purchased products.
 
 ### 📦 Product Catalog & Dynamic Variations (`store`)
 - **Rich Product Listings**: Displays available products, pricing, stock count, product images, and descriptions.
@@ -62,7 +63,7 @@ A robust, modern full-stack e-commerce web application built with **Python**, **
 - **Server-Side Verification**: Successful webhook events are rechecked through Chapa’s V2 verification endpoint.
 - **Idempotent Payment Status**: Duplicate webhook deliveries are acknowledged without resetting `chapa_paid_at`.
 - **Verified Payment State**: Verified success sets `chapa_status` to `paid`, populates `chapa_paid_at`, and stores `chapa_reference`.
-- **Fulfillment Boundary**: Cart clearing, stock decrement, `OrderProduct` creation, and final order fulfillment are not yet implemented.
+- **Fulfillment**: Verified payments create a Payment record, create OrderProduct rows, preserve variations, decrement stock, clear matching cart items, and mark orders fulfilled.
 
 ### ⭐ Product Reviews (`store`)
 - **Authenticated Reviews**: Signed-in users can create or update one rating/comment per product.
@@ -321,12 +322,11 @@ The Django admin panel is customized for full control over store inventory and u
 
 ## 🗺️ Roadmap & Planned Enhancements
 
-- [ ] **Chapa Fulfillment**: Clear the cart, decrement stock, create `OrderProduct` rows, and mark orders fulfilled after verified payment.
+- [x] **Chapa Fulfillment**: Clear the cart, decrement stock, create `OrderProduct` rows, and mark orders fulfilled after verified payment.
 - [ ] **Additional Payment Gateways**: Evaluate Stripe or PayPal checkout flows.
 - [ ] **Order Management**: Order placement, order status tracking, and printable PDF invoices.
 - [ ] **Email Verification**: Account activation tokens via SMTP email.
-- [ ] **User Dashboard**: Order history, shipping address management, and password reset flows.
-- [ ] **Product Reviews & Ratings**: Allow verified buyers to submit star ratings and written feedback.
+- [ ] **User Dashboard Extensions**: Shipping address management and password reset flows.
 - [ ] **Verified Purchase Reviews**: Restrict reviews to verified buyers and add helpful-vote moderation.
 - [ ] **Wishlist**: Allow customers to save favorite items for future purchase.
 
