@@ -1,0 +1,206 @@
+:root {
+  --yonicart-navy: #172033;
+  --yonicart-ink: #27324a;
+  --yonicart-accent: #f4b740;
+  --yonicart-accent-dark: #d99119;
+  --yonicart-surface: #f6f7fb;
+  --yonicart-card: #ffffff;
+}
+
+body {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(244, 183, 64, 0.12), transparent 28%),
+    radial-gradient(circle at 88% 18%, rgba(23, 32, 51, 0.08), transparent 25%),
+    var(--yonicart-surface);
+  color: var(--yonicart-ink);
+}
+
+.section-header {
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 6px 24px rgba(23, 32, 51, 0.07);
+  position: relative;
+  z-index: 20;
+}
+
+.section-header .navbar {
+  background: var(--yonicart-navy);
+  color: #ffffff;
+}
+
+.section-header .navbar .nav-link,
+.section-header .navbar a {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.section-header .navbar .nav-link:hover,
+.section-header .navbar a:hover {
+  color: var(--yonicart-accent);
+}
+
+.header-main {
+  background: #ffffff;
+  border-bottom: 0 !important;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+.header-main .btn-success,
+.header-main .btn-primary {
+  background: var(--yonicart-navy);
+  border-color: var(--yonicart-navy);
+}
+
+.header-main .btn-success:hover,
+.header-main .btn-primary:hover {
+  background: var(--yonicart-accent-dark);
+  border-color: var(--yonicart-accent-dark);
+}
+
+.header-main .search .form-control {
+  border-radius: 999px 0 0 999px;
+  border-color: #d9deea;
+  padding-left: 1.25rem;
+}
+
+.header-main .search .btn {
+  border-radius: 0 999px 999px 0;
+  background: var(--yonicart-accent);
+  border-color: var(--yonicart-accent);
+  color: var(--yonicart-navy);
+}
+
+.section-intro {
+  padding-top: 1.5rem;
+}
+
+.intro-banner-wrap {
+  overflow: hidden;
+  border-radius: 1.25rem;
+  box-shadow: 0 18px 45px rgba(23, 32, 51, 0.16);
+}
+
+.intro-banner-wrap img {
+  transition: transform 0.5s ease;
+}
+
+.intro-banner-wrap:hover img {
+  transform: scale(1.025);
+}
+
+.section-heading {
+  border-left: 5px solid var(--yonicart-accent);
+  padding-left: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.section-title {
+  color: var(--yonicart-navy);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.card-product-grid {
+  border: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--yonicart-card);
+  box-shadow: 0 8px 24px rgba(23, 32, 51, 0.08);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.card-product-grid:hover {
+  transform: translateY(-7px);
+  box-shadow: 0 18px 40px rgba(23, 32, 51, 0.14);
+}
+
+.card-product-grid .img-wrap {
+  background: linear-gradient(145deg, #f3f5fa, #ffffff);
+  height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.card-product-grid .img-wrap img {
+  max-height: 190px;
+  object-fit: contain;
+  transition: transform 0.25s ease;
+}
+
+.card-product-grid:hover .img-wrap img {
+  transform: scale(1.05);
+}
+
+.card-product-grid .info-wrap {
+  padding: 1.1rem;
+}
+
+.card-product-grid .title {
+  color: var(--yonicart-navy);
+  font-weight: 650;
+}
+
+.card-product-grid .price {
+  color: var(--yonicart-accent-dark);
+  font-weight: 750;
+  font-size: 1.05rem;
+}
+
+.btn-primary,
+.btn-outline-primary {
+  border-radius: 999px;
+}
+
+.btn-primary {
+  background: var(--yonicart-navy);
+  border-color: var(--yonicart-navy);
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background: var(--yonicart-accent-dark);
+  border-color: var(--yonicart-accent-dark);
+}
+
+.btn-outline-primary {
+  color: var(--yonicart-navy);
+  border-color: var(--yonicart-navy);
+}
+
+.btn-outline-primary:hover {
+  background: var(--yonicart-navy);
+  border-color: var(--yonicart-navy);
+}
+
+.card {
+  border: 0;
+  border-radius: 1rem;
+  box-shadow: 0 8px 24px rgba(23, 32, 51, 0.07);
+}
+
+.card-header {
+  background: #ffffff;
+  border-bottom: 1px solid #edf0f5;
+  color: var(--yonicart-navy);
+  font-weight: 700;
+}
+
+.footer {
+  background: var(--yonicart-navy) !important;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.footer a {
+  color: var(--yonicart-accent);
+}
+
+@media (max-width: 768px) {
+  .card-product-grid .img-wrap {
+    height: 180px;
+  }
+
+  .section-heading {
+    margin-top: 1rem;
+  }
+}
