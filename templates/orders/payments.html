@@ -53,7 +53,10 @@
     <div class="card">
         <h5 class="card-header">Payment Method</h5>
         <div class="card-body">
-            <p class="card-text">Chapa</p>
+            <p class="card-text mb-0">
+				<i class="fa fa-wallet text-primary mr-2"></i>
+				<strong>Chapa</strong>
+			</p>
         </div>
     </div>
     <div class="card">
@@ -133,7 +136,9 @@
 			</dl>
 			<hr>
 			<p class="text-center mb-3">
-				<img src="{% static './images/misc/payments.png' %}" height="26">
+				<span class="badge badge-light border px-3 py-2">
+					<i class="fa fa-wallet mr-1"></i> Chapa Payment
+				</span>
 			</p>
 			{% if payment_status == "paid" %}
 				<button class="btn btn-success btn-block" disabled>Payment Confirmed</button>
