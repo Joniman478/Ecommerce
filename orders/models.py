@@ -80,3 +80,25 @@ class OrderProduct(models.Model):
 
     def __str__(self):
         return self.product.product_name
+
+class OrderItemSnapshot(models.Model):
+    order = models.ForeignKey(
+        Order,
+        on_delete=models.CASCADE,
+        related_name="item_snapshots",
+    )
+    cart_item_id = models.PositiveIntegerField()
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
+    product_name = models.CharField(max_length=200)
+    product_price = models.DecimalField(max_digits=12, decimal_places=2)
+    quantity = models.PositiveIntegerField()
+    variation_data = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.order.order_number} - {self.product_name}"

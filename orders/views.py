@@ -4,7 +4,7 @@ import json
 import base64
 import logging
 from django.shortcuts import render, redirect, get_object_or_404
-from django.http import HttpResponse, HttpResponseBadRequest
+from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
@@ -18,7 +18,8 @@ from django.views.decorators.csrf import csrf_exempt
 import datetime
 from .chapa import generate_tx_ref, ChapaClient, ChapaError
 from .forms import OrderForm
-from .models import Order
+from .models import Order, OrderItemSnapshot
+from .services import FulfillmentError, fulfill_paid_order
 
 logger = logging.getLogger(__name__)
 
@@ -61,19 +62,42 @@ def place_order(request, tax=0,quantity = 0 ,sub_total=Decimal("0"), grand_total
             
             data.ip = request.META.get("REMOTE_ADDR")
             
-            data.save()
-            
-            # generating order number
-            yr = int(datetime.date.today().strftime('%Y'))
-            mt = int(datetime.date.today().strftime('%m'))
-            dt = int(datetime.date.today().strftime('%d'))
-            d = datetime.date(yr,mt,dt)
-            current_date = d.strftime("%Y%m%d")
-            
-            order_number = current_date + str(data.id)
-            data.order_number = order_number
-            data.chapa_tx_ref = generate_tx_ref(order_number)
-            data.save()
+            with transaction.atomic():
+                data.save()
+
+                # generating order number
+                yr = int(datetime.date.today().strftime('%Y'))
+                mt = int(datetime.date.today().strftime('%m'))
+                dt = int(datetime.date.today().strftime('%d'))
+                d = datetime.date(yr,mt,dt)
+                current_date = d.strftime("%Y%m%d")
+
+                order_number = current_date + str(data.id)
+                data.order_number = order_number
+                data.chapa_tx_ref = generate_tx_ref(order_number)
+                data.save()
+
+                for item in cart_items:
+                    variation_data = [
+                        {
+                            "id": variation.pk,
+                            "category": variation.variation_category,
+                            "value": variation.variation_value,
+                        }
+                        for variation in item.variation.all().order_by(
+                            "variation_category",
+                            "variation_value",
+                        )
+                    ]
+                    OrderItemSnapshot.objects.create(
+                        order=data,
+                        cart_item_id=item.pk,
+                        product=item.product,
+                        product_name=item.product.product_name,
+                        product_price=Decimal(str(item.product.price)),
+                        quantity=item.Quantity,
+                        variation_data=variation_data,
+                    )
 
             order =  data
             context = {
@@ -94,9 +118,66 @@ def place_order(request, tax=0,quantity = 0 ,sub_total=Decimal("0"), grand_total
 @login_required(login_url="login")
 def payment(request, order_id):
     order = get_object_or_404(Order, pk=order_id, user=request.user)
-    cart_items = CartItem.objects.filter(user=request.user, is_active=True).select_related("product")
-    context = {"order":order, "cart_items":cart_items, "total":order.order_total - order.tax,"tax":order.tax ,"grand_total":order.order_total}
+    if order.chapa_paid_at or order.is_ordered:
+        snapshots = order.item_snapshots.select_related("product").order_by("pk")
+        review_items = [
+            {
+                "product": snapshot.product,
+                "product_name": snapshot.product_name,
+                "quantity": snapshot.quantity,
+                "sub_total": snapshot.product_price * snapshot.quantity,
+                "product_price": snapshot.product_price,
+                "variation_data": snapshot.variation_data or [],
+            }
+            for snapshot in snapshots
+        ]
+    else:
+        cart_items = (
+            CartItem.objects
+            .filter(user=request.user, is_active=True)
+            .select_related("product")
+            .prefetch_related("variation")
+        )
+        review_items = [
+            {
+                "product": item.product,
+                "product_name": item.product.product_name,
+                "quantity": item.Quantity,
+                "sub_total": item.sub_total(),
+                "product_price": item.product.price,
+                "variation_data": [
+                    {
+                        "category": variation.variation_category,
+                        "value": variation.variation_value,
+                    }
+                    for variation in item.variation.all()
+                ],
+            }
+            for item in cart_items
+        ]
+
+    context = {
+        "order": order,
+        "review_items": review_items,
+        "total": order.order_total - order.tax,
+        "tax": order.tax,
+        "grand_total": order.order_total,
+        "payment_status": (
+            "paid" if order.chapa_paid_at else
+            "processing" if order.chapa_status == "initialized" else
+            "pending"
+        ),
+    }
     return render(request, "orders/payments.html", context)
+
+@login_required(login_url="login")
+def chapa_status(request, order_id):
+    order = get_object_or_404(Order, pk=order_id, user=request.user)
+    return JsonResponse({
+        "status": order.chapa_status,
+        "paid": bool(order.chapa_paid_at),
+        "fulfilled": order.is_ordered,
+    })
 
 @login_required(login_url="login")
 @require_POST
@@ -343,23 +424,34 @@ def chapa_callback(request):
         )
         return HttpResponse(status=200)
 
-    with transaction.atomic():
-        locked_order = Order.objects.select_for_update().get(pk=order.pk)
+    try:
+        with transaction.atomic():
+            locked_order = Order.objects.select_for_update().get(pk=order.pk)
 
-        if locked_order.chapa_paid_at:
-            return HttpResponse(status=200)
+            if locked_order.chapa_paid_at:
+                if locked_order.is_ordered:
+                    return HttpResponse(status=200)
+            else:
+                locked_order.chapa_reference = data["chapa_reference"]
+                locked_order.chapa_status = "paid"
+                locked_order.chapa_paid_at = timezone.now()
+                locked_order.save(
+                    update_fields=[
+                        "chapa_reference",
+                        "chapa_status",
+                        "chapa_paid_at",
+                        "updated_at",
+                    ]
+                )
 
-        locked_order.chapa_reference = data["chapa_reference"]
-        locked_order.chapa_status = "paid"
-        locked_order.chapa_paid_at = timezone.now()
-        locked_order.save(
-            update_fields=[
-                "chapa_reference",
-                "chapa_status",
-                "chapa_paid_at",
-                "updated_at",
-            ]
+            fulfill_paid_order(locked_order, data["chapa_reference"])
+    except FulfillmentError as exc:
+        logger.error(
+            "Chapa fulfillment failed: order_id=%s error=%s",
+            order.pk,
+            exc,
         )
+        return HttpResponse(status=500)
 
     logger.info(
         "Chapa payment marked paid: order_id=%s merchant_reference=%s",
