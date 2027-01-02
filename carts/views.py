@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from decimal import Decimal
 from django.http import HttpResponse
 from django.core.exceptions import ObjectDoesNotExist
 from django.contrib.auth.decorators import login_required
@@ -147,7 +148,7 @@ def remove_cart_item(request, product_id, cart_item_id):
     cart_item.delete()
     return redirect("cart")
 
-def cart(request, total=0, quantity=0, tax = 0, grand_total = 0, cart_items=None):
+def cart(request, total=Decimal("0"), quantity=0, tax=Decimal("0"), grand_total=Decimal("0"), cart_items=None):
     try: 
         if request.user.is_authenticated:
             cart_items = CartItem.objects.filter(user=request.user, is_active=True)
@@ -155,17 +156,17 @@ def cart(request, total=0, quantity=0, tax = 0, grand_total = 0, cart_items=None
             cart = Cart.objects.get(cart_id=_cart_id(request))
             cart_items = CartItem.objects.filter(cart=cart, is_active=True)
         for cart_item in cart_items:
-            total += (cart_item.product.price * cart_item.Quantity)
+            total += Decimal(str(cart_item.product.price)) * cart_item.Quantity
             quantity += cart_item.Quantity 
-            tax = (2 * total)/100
-            grand_total = total + tax
+            tax = (total * Decimal("0.02")).quantize(Decimal("0.01"))
+            grand_total = (total + tax).quantize(Decimal("0.01"))
     except ObjectDoesNotExist:
         pass
     context = {"total":total, "quantity":quantity, "cart_items":cart_items, "tax":tax, "grand_total":grand_total}
     return render(request, 'store/cart.html', context)
 
 @login_required_message(message="you have to login to checkout")
-def checkout(request, total=0, quantity=0, tax = 0, grand_total = 0, cart_items=None):
+def checkout(request, total=Decimal("0"), quantity=0, tax=Decimal("0"), grand_total=Decimal("0"), cart_items=None):
     try:
         if request.user.is_authenticated:
             cart_items = CartItem.objects.filter(user=request.user, is_active=True)
@@ -173,10 +174,10 @@ def checkout(request, total=0, quantity=0, tax = 0, grand_total = 0, cart_items=
             cart = Cart.objects.get(cart_id=_cart_id(request))
             cart_items = CartItem.objects.filter(cart=cart, is_active=True)
         for cart_item in cart_items:
-            total += (cart_item.product.price * cart_item.Quantity)
+            total += Decimal(str(cart_item.product.price)) * cart_item.Quantity
             quantity += cart_item.Quantity 
-            tax = (2 * total)/100
-            grand_total = total + tax
+            tax = (total * Decimal("0.02")).quantize(Decimal("0.01"))
+            grand_total = (total + tax).quantize(Decimal("0.01"))
     except ObjectDoesNotExist:
         pass
     context = {"total":total, "quantity":quantity, "cart_items":cart_items, "tax":tax, "grand_total":grand_total}

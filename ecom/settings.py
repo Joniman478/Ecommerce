@@ -163,7 +163,9 @@ if not CHAPA_PRIVATE_KEY:
 CHAPA_BASE_URL = os.getenv("CHAPA_BASE_URL", "https://api.chapa.global/v2").rstrip("/")
 CHAPA_CURRENCY = os.getenv("CHAPA_CURRENCY", "ETB") 
 CSRF_TRUSTED_ORIGINS = [
-    "https://*.tunnl.gg",
+    origin.strip()
+    for origin in os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
 ]
 
 CHAPA_PUBLIC_BASE_URL = os.getenv("CHAPA_PUBLIC_BASE_URL", "").rstrip("/")

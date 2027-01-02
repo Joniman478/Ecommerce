@@ -22,6 +22,14 @@
 				<p class="card-text text-warning mb-0">
 					Payment is processing. This page will refresh when Chapa confirms it.
 				</p>
+			{% elif payment_status == "failed" %}
+				<p class="card-text text-danger mb-0">
+					Payment failed. Your cart is still available; you can retry.
+				</p>
+			{% elif payment_status == "cancelled" %}
+				<p class="card-text text-danger mb-0">
+					Payment was cancelled. Your cart is still available; you can retry.
+				</p>
 			{% else %}
 				<p class="card-text mb-0">
 					Payment is pending. Use Make Payment to start Chapa checkout.
@@ -92,7 +100,7 @@
 	<td> 
 		<div class="price-wrap"> 
 			<var class="price">{{item.sub_total}}</var>
-			<small class="text-muted"> ${{item.product_price}} each</small>
+			<small class="text-muted"> ETB {{item.product_price|floatformat:"2"}} each</small>
 		</div> <!-- price-wrap .// -->
 	</td>
 </tr>
@@ -113,15 +121,15 @@
 		<div class="card-body">
 			<dl class="dlist-align">
 			  <dt>Total price:</dt>
-			  <dd class="text-right">${{total}}</dd>
+			  <dd class="text-right">ETB {{total|floatformat:"2"}}</dd>
 			</dl>
 			<dl class="dlist-align">
 			  <dt>Tax:</dt>
-			  <dd class="text-right">${{tax}}</dd>
+			  <dd class="text-right">ETB {{tax|floatformat:"2"}}</dd>
 			</dl>
 			<dl class="dlist-align">
 			  <dt>Total:</dt>
-			  <dd class="text-right text-dark b"><strong>${{grand_total}}</strong></dd>
+			  <dd class="text-right text-dark b"><strong>ETB {{grand_total|floatformat:"2"}}</strong></dd>
 			</dl>
 			<hr>
 			<p class="text-center mb-3">
@@ -131,6 +139,16 @@
 				<button class="btn btn-success btn-block" disabled>Payment Confirmed</button>
 			{% elif payment_status == "processing" %}
 				<button class="btn btn-warning btn-block" disabled>Payment Processing</button>
+			{% elif payment_status == "failed" %}
+				<form method="post" action="{% url 'chapa_start' order.id %}">
+					{% csrf_token %}
+					<button type="submit" class="btn btn-danger btn-block">Retry Payment</button>
+				</form>
+			{% elif payment_status == "cancelled" %}
+				<form method="post" action="{% url 'chapa_start' order.id %}">
+					{% csrf_token %}
+					<button type="submit" class="btn btn-danger btn-block">Retry Payment</button>
+				</form>
 			{% else %}
 				<form method="post" action="{% url 'chapa_start' order.id %}">
 					{% csrf_token %}
@@ -157,7 +175,12 @@ const pollStatus = window.setInterval(async () => {
 		const response = await fetch(statusUrl, {headers: {"X-Requested-With": "XMLHttpRequest"}});
 		if (!response.ok) return;
 		const data = await response.json();
-		if (data.paid) {
+		if (
+			data.paid
+			|| data.status === "failed"
+			|| data.status === "cancelled"
+			|| data.status === "canceled"
+		) {
 			window.clearInterval(pollStatus);
 			window.location.reload();
 		}

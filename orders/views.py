@@ -12,7 +12,7 @@ from django.contrib import messages
 from carts.models import CartItem
 from decimal import Decimal, ROUND_HALF_UP
 from django.conf import settings
-from django.db import transaction
+from django.db import transaction, DatabaseError
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 import datetime
@@ -165,6 +165,8 @@ def payment(request, order_id):
         "payment_status": (
             "paid" if order.chapa_paid_at else
             "processing" if order.chapa_status == "initialized" else
+            "failed" if order.chapa_status == "failed" else
+            "cancelled" if order.chapa_status in {"cancelled", "canceled"} else
             "pending"
         ),
     }
@@ -173,6 +175,110 @@ def payment(request, order_id):
 @login_required(login_url="login")
 def chapa_status(request, order_id):
     order = get_object_or_404(Order, pk=order_id, user=request.user)
+
+    if not order.chapa_paid_at and order.chapa_status == "initialized":
+        try:
+            result = ChapaClient().verify_payment(order.chapa_tx_ref)
+        except ChapaError:
+            result = None
+
+        if result:
+            data = result.get("data", {})
+            if isinstance(data, dict):
+                verified_status = str(data.get("status", "")).upper()
+
+                if verified_status in {"FAILED", "CANCELLED", "CANCELED"}:
+                    normalized_status = {
+                        "FAILED": "failed",
+                        "CANCELLED": "cancelled",
+                        "CANCELED": "canceled",
+                    }[verified_status]
+                    with transaction.atomic():
+                        locked_order = (
+                            Order.objects
+                            .select_for_update()
+                            .get(pk=order.pk)
+                        )
+                        if not locked_order.chapa_paid_at:
+                            locked_order.chapa_status = normalized_status
+                            locked_order.chapa_reference = (
+                                data.get("chapa_reference")
+                                or locked_order.chapa_reference
+                            )
+                            locked_order.save(
+                                update_fields=[
+                                    "chapa_status",
+                                    "chapa_reference",
+                                    "updated_at",
+                                ]
+                            )
+                    order.refresh_from_db()
+
+                elif verified_status == "SUCCESS":
+                    try:
+                        verified_amount = int(data.get("amount"))
+                        verified_service_fee = int(data.get("service_fee"))
+                    except (TypeError, ValueError):
+                        verified_amount = None
+                        verified_service_fee = None
+
+                    expected_cents = int(
+                        (order.order_total * Decimal("100")).quantize(
+                            Decimal("1"),
+                            rounding=ROUND_HALF_UP,
+                        )
+                    )
+                    references_match = (
+                        data.get("merchant_reference") == order.chapa_tx_ref
+                        and data.get("chapa_reference")
+                    )
+                    amount_matches = (
+                        verified_amount is not None
+                        and verified_service_fee is not None
+                        and verified_service_fee >= 0
+                        and verified_amount
+                        == expected_cents + verified_service_fee
+                    )
+
+                    if (
+                        references_match
+                        and amount_matches
+                        and data.get("currency") == settings.CHAPA_CURRENCY
+                    ):
+                        with transaction.atomic():
+                            locked_order = (
+                                Order.objects
+                                .select_for_update()
+                                .get(pk=order.pk)
+                            )
+                            if not locked_order.chapa_paid_at:
+                                locked_order.chapa_reference = data[
+                                    "chapa_reference"
+                                ]
+                                locked_order.chapa_status = "paid"
+                                locked_order.chapa_paid_at = timezone.now()
+                                locked_order.save(
+                                    update_fields=[
+                                        "chapa_reference",
+                                        "chapa_status",
+                                        "chapa_paid_at",
+                                        "updated_at",
+                                    ]
+                                )
+                        order.refresh_from_db()
+
+    if order.chapa_paid_at and not order.is_ordered:
+        try:
+            fulfill_paid_order(order, order.chapa_reference)
+        except FulfillmentError as exc:
+            logger.error(
+                "Chapa status reconciliation fulfillment failed: "
+                "order_id=%s error=%s",
+                order.pk,
+                exc,
+            )
+        order.refresh_from_db()
+
     return JsonResponse({
         "status": order.chapa_status,
         "paid": bool(order.chapa_paid_at),
@@ -187,6 +293,19 @@ def start_chapa_payment(request, order_id):
     if order.chapa_paid_at:
         messages.info(request, "this order has already been paid.")
         return redirect("payment", order_id=order.id)
+
+    if order.chapa_status in {"failed", "cancelled", "canceled"}:
+        order.chapa_tx_ref = generate_tx_ref(order.order_number)
+        order.chapa_reference = None
+        order.chapa_status = "pending"
+        order.save(
+            update_fields=[
+                "chapa_tx_ref",
+                "chapa_reference",
+                "chapa_status",
+                "updated_at",
+            ]
+        )
 
     if not order.chapa_tx_ref:
         messages.error(request, "this order has no payment reference")
@@ -311,8 +430,24 @@ def chapa_callback(request):
     is_standard_charge_success = (
         webhook_type is None and event == "charge.success"
     )
+    payload_status = str(payload.get("status", "")).lower()
+    is_failed_or_canceled = (
+        event in {
+            "payment.failed",
+            "payment.cancelled",
+            "payment.canceled",
+            "charge.failed",
+            "charge.cancelled",
+            "charge.canceled",
+        }
+        or payload_status in {"failed", "cancelled", "canceled"}
+    )
 
-    if not (is_v2_payment_success or is_standard_charge_success):
+    if not (
+        is_v2_payment_success
+        or is_standard_charge_success
+        or is_failed_or_canceled
+    ):
         logger.info(
             "Chapa webhook ignored: webhook_type=%s event=%s",
             webhook_type,
@@ -357,6 +492,37 @@ def chapa_callback(request):
         return HttpResponse(status=500)
 
     status = str(data.get("status", "")).upper()
+    if is_failed_or_canceled:
+        normalized_status = {
+            "FAILED": "failed",
+            "CANCELLED": "cancelled",
+            "CANCELED": "canceled",
+        }.get(status)
+        if normalized_status:
+            with transaction.atomic():
+                locked_order = Order.objects.select_for_update().get(pk=order.pk)
+                if not locked_order.chapa_paid_at:
+                    locked_order.chapa_status = normalized_status
+                    locked_order.chapa_reference = (
+                        data.get("chapa_reference")
+                        or chapa_reference
+                    )
+                    locked_order.save(
+                        update_fields=[
+                            "chapa_status",
+                            "chapa_reference",
+                            "updated_at",
+                        ]
+                    )
+            return HttpResponse(status=200)
+        logger.warning(
+            "Chapa verification status did not confirm failure/cancel: "
+            "order_id=%s status=%s",
+            order.pk,
+            data.get("status"),
+        )
+        return HttpResponse(status=200)
+
     if status != "SUCCESS":
         logger.warning(
             "Chapa verification status not successful: order_id=%s status=%s",
@@ -427,11 +593,7 @@ def chapa_callback(request):
     try:
         with transaction.atomic():
             locked_order = Order.objects.select_for_update().get(pk=order.pk)
-
-            if locked_order.chapa_paid_at:
-                if locked_order.is_ordered:
-                    return HttpResponse(status=200)
-            else:
+            if not locked_order.chapa_paid_at:
                 locked_order.chapa_reference = data["chapa_reference"]
                 locked_order.chapa_status = "paid"
                 locked_order.chapa_paid_at = timezone.now()
@@ -443,8 +605,16 @@ def chapa_callback(request):
                         "updated_at",
                     ]
                 )
+    except DatabaseError as exc:
+        logger.error(
+            "Chapa payment confirmation failed: order_id=%s error=%s",
+            order.pk,
+            exc,
+        )
+        return HttpResponse(status=500)
 
-            fulfill_paid_order(locked_order, data["chapa_reference"])
+    try:
+        fulfill_paid_order(locked_order, data["chapa_reference"])
     except FulfillmentError as exc:
         logger.error(
             "Chapa fulfillment failed: order_id=%s error=%s",

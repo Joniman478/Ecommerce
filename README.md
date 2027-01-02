@@ -246,6 +246,7 @@ Ensure you have the following installed on your machine:
    DJANGO_SECRET_KEY=replace-with-a-new-django-secret
    DJANGO_DEBUG=True
    DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost
+   DJANGO_CSRF_TRUSTED_ORIGINS=
    CHAPA_PRIVATE_KEY=replace-with-your-chapa-v2-test-private-key
    CHAPA_BASE_URL=https://api.chapa.global/v2
    CHAPA_CURRENCY=ETB
@@ -254,6 +255,7 @@ Ensure you have the following installed on your machine:
    CHAPA_WEBHOOK_SECRET=replace-with-your-dashboard-webhook-secret-hash
    ```
    - `CHAPA_PRIVATE_KEY` is the V2 test private key, not the public key.
+   - `DJANGO_CSRF_TRUSTED_ORIGINS` is a comma-separated list of HTTPS origins for cross-site POSTs; add your public tunnel/domain.
    - `CHAPA_PUBLIC_BASE_URL` must be a public HTTPS host for Chapa redirects.
    - `CHAPA_CALLBACK_URL` must point to a real public HTTPS Django callback route.
    - `CHAPA_WEBHOOK_SECRET` must exactly match the Secret Hash configured in Chapa Dashboard → Webhooks.
