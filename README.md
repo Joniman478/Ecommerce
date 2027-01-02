@@ -64,6 +64,12 @@ A robust, modern full-stack e-commerce web application built with **Python**, **
 - **Verified Payment State**: Verified success sets `chapa_status` to `paid`, populates `chapa_paid_at`, and stores `chapa_reference`.
 - **Fulfillment Boundary**: Cart clearing, stock decrement, `OrderProduct` creation, and final order fulfillment are not yet implemented.
 
+### ⭐ Product Reviews (`store`)
+- **Authenticated Reviews**: Signed-in users can create or update one rating/comment per product.
+- **Star Ratings**: Reviews use a 1–5 rating and display live star icons.
+- **Product Review List**: Product detail pages render real saved reviews and timestamps.
+- **Admin Management**: Reviews are registered in Django admin.
+
 ### 🎨 Responsive Frontend & UI/UX
 - Responsive design tailored for mobile, tablet, and desktop screens.
 - Styled using **Bootstrap 4**, **Font Awesome 5**, and custom CSS.
@@ -321,6 +327,7 @@ The Django admin panel is customized for full control over store inventory and u
 - [ ] **Email Verification**: Account activation tokens via SMTP email.
 - [ ] **User Dashboard**: Order history, shipping address management, and password reset flows.
 - [ ] **Product Reviews & Ratings**: Allow verified buyers to submit star ratings and written feedback.
+- [ ] **Verified Purchase Reviews**: Restrict reviews to verified buyers and add helpful-vote moderation.
 - [ ] **Wishlist**: Allow customers to save favorite items for future purchase.
 
 ---
